@@ -114,9 +114,11 @@ def validate_async_cam_attention_graph(vllm_config: VllmConfig) -> None:
     """Validate AFD dependencies for native Async CAM Attention graphs."""
     model = vllm_config.model_config
     parallel = vllm_config.parallel_config
-    # Ascend exposes the MRV2 selection through its VllmConfig platform patch.
+    # Ascend exposes the MRV2 selection through its VllmConfig platform patch on
+    # 7dcdb690. vLLM-Ascend 50d1866ba dropped the field because MRV2 is then the
+    # only runner, so an absent field means "enabled".
     if (
-        not vllm_config.use_v2_model_runner
+        not getattr(vllm_config, "use_v2_model_runner", True)
         or model.hf_text_config.model_type != "deepseek_v4"
     ):
         raise RuntimeError("Async CAM Attention graph requires MRV2 DeepSeek-V4")
@@ -220,8 +222,9 @@ def validate_npu_model_runner_v2_config(
 ) -> None:
     """Validate the supported Ascend NPU ModelRunnerV2 deployment."""
 
-    # Check the MRV2 selection supplied by the Ascend platform patch.
-    if not vllm_config.use_v2_model_runner:
+    # Check the MRV2 selection supplied by the Ascend platform patch. The field
+    # is absent on vLLM-Ascend 50d1866ba, where MRV2 is the only runner.
+    if not getattr(vllm_config, "use_v2_model_runner", True):
         raise RuntimeError("AFD NPU requires ModelRunnerV2")
     afd_config = parse_afd_config(vllm_config, expected_role=expected_role)
     if device_type != "npu":
