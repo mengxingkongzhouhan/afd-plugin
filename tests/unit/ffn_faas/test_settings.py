@@ -137,21 +137,38 @@ def test_implicit_native_map_only_when_all_experts_are_local(ffn_ranks):
 
 
 @pytest.mark.parametrize(
-    "eplb,elastic,redundant,dynamic",
-    [
-        (True, False, 0, False),
-        (False, True, 0, False),
-        (False, False, 1, False),
-        (False, False, 0, True),
-    ],
+    "elastic,dynamic",
+    [(True, False), (False, True)],
+    ids=["elastic-ep", "native-dynamic-eplb"],
 )
-def test_static_cam_adapter_rejects_expert_relocation(
-    eplb, elastic, redundant, dynamic
-):
-    with pytest.raises(ValueError, match="static expert placement"):
+def test_static_cam_adapter_rejects_topology_changing_relocation(elastic, dynamic):
+    with pytest.raises(ValueError, match="rejects elastic EP and native dynamic"):
         validate_static_experts(
-            enable_eplb=eplb,
+            enable_eplb=False,
             enable_elastic_ep=elastic,
-            redundant_experts=redundant,
+            redundant_experts=0,
             dynamic_eplb=dynamic,
         )
+
+
+@pytest.mark.parametrize(
+    "eplb,redundant",
+    [(True, 0), (False, 1)],
+    ids=["enable-eplb", "redundant-experts"],
+)
+def test_static_cam_adapter_rejects_eplb_without_the_afd_loop(eplb, redundant):
+    with pytest.raises(ValueError, match="need AFD EPLB to be enabled"):
+        validate_static_experts(
+            enable_eplb=eplb,
+            enable_elastic_ep=False,
+            redundant_experts=redundant,
+        )
+
+
+def test_static_cam_adapter_accepts_afd_owned_eplb():
+    validate_static_experts(
+        enable_eplb=True,
+        enable_elastic_ep=False,
+        redundant_experts=8,
+        allow_eplb=True,
+    )

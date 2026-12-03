@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Mapping
-from contextlib import AbstractContextManager
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final, cast
@@ -281,10 +281,16 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
         )
         self.tp_size = extra_info.attn_ranks_per_dp
         self.cam_pg: ProcessGroup | None = None
+        # Partial test/harness configs may omit the EPLB block entirely, which
+        # means "no redundant experts" rather than "unknown".
+        eplb_config = getattr(vllm_config.parallel_config, "eplb_config", None)
         self.topology = build_async_topology(
             afd_config,
             role_rank,
             num_routed_experts=self.num_routed_experts,
+            num_redundant_experts=(
+                0 if eplb_config is None else eplb_config.num_redundant_experts
+            ),
         )
         self.world_rank = self.topology.world_rank
         self.attn_size = self.topology.attn_size
@@ -306,6 +312,9 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
             if extra_info.ffn_mega_moe
             else PushCAMSession(self.activation_dtype)
         )
+        # Built by configure_eplb() once the Attention model is loaded; None
+        # keeps every EPLB call site a no-op.
+        self.eplb: Any = None
 
     @property
     def comm_args(self) -> Tensor | None:
@@ -438,7 +447,52 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
         return self._session
 
     def attention_step(self) -> AbstractContextManager[None]:
-        return self._session.attention_step()
+        if self.eplb is None:
+            return self._session.attention_step()
+        return self._eplb_attention_step()
+
+    @contextmanager
+    def _eplb_attention_step(self) -> Iterator[None]:
+        """Park for a rebalance, then run the step inside the CAM protocol."""
+        with self.eplb.step(), self._session.attention_step():
+            yield
+
+    def configure_eplb(self, layer_ids: Sequence[int]) -> None:
+        """Build the Attention EPLB runtime after the model owns its layers."""
+        if not self.vllm_config.parallel_config.enable_eplb:
+            return
+        if self.eplb is not None:
+            raise RuntimeError("Attention EPLB runtime is already configured")
+        store = self.graph_startup.store
+        if store is None:
+            raise RuntimeError("Attention EPLB requires the AFD rendezvous Store")
+        from afd_plugin.eplb.control import EplbControl
+        from afd_plugin.eplb.npu.runtime import AttentionEplbRuntime
+
+        self.eplb = AttentionEplbRuntime(
+            self.vllm_config,
+            EplbControl(
+                store=store,
+                prefix=f"eplb/{self.graph_startup.session_epoch}",
+            ),
+            rank=self.world_rank,
+            attn_size=self.attn_size,
+            ffn_size=self.ffn_size,
+            layer_ids=layer_ids,
+            device=torch.device("npu", self.local_rank),
+            step_interval=(self.vllm_config.parallel_config.eplb_config.step_interval),
+        )
+
+    def eplb_route_ids(self, topk_ids: Tensor, layer_idx: int) -> None:
+        """Map logical expert ids to global physical slots, in place."""
+        if self.eplb is None:
+            return
+        torch.ops.vllm.afd_eplb_route_and_record_(
+            topk_ids,
+            self.eplb.tables,
+            self.eplb.load,
+            self.eplb.row_for(layer_idx),
+        )
 
     def close(self) -> None:
         """Destroy the HCCL process group and clear pending transfer states."""
@@ -662,6 +716,7 @@ def build_async_topology(
     role_rank: int,
     *,
     num_routed_experts: int | None = None,
+    num_redundant_experts: int = 0,
 ) -> AFDAsyncTopology:
     """Map the actual role-local rank after config and deployment admission.
 
@@ -690,7 +745,11 @@ def build_async_topology(
             )
         world_rank = attn_size + role_rank
 
-    expert_count = num_routed_experts if num_routed_experts is not None else ffn_size
+    # CAM addresses global physical slots, so a redundant expert adds a slot
+    # that must be counted here even though it holds an existing logical id.
+    expert_count = (
+        num_routed_experts if num_routed_experts is not None else ffn_size
+    ) + num_redundant_experts
     expert_per_rank = expert_count // ffn_size
     return AFDAsyncTopology(
         role=afd_config.role,

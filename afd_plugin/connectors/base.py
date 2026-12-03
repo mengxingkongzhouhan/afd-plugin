@@ -105,6 +105,10 @@ class AFDConnectorBase(ABC):
     control_plane: AFDControlPlane | None = None
     attn_size: int = 0
     ffn_size: int = 0
+    # Set only by connectors that own a runtime EPLB implementation. The
+    # Attention routing hook checks it on every path, so it is a class-level
+    # default rather than a per-connector attribute.
+    eplb: Any = None
 
     @classmethod
     @abstractmethod

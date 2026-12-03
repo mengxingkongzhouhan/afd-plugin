@@ -340,6 +340,10 @@ class AFDNPUAttentionModelRunnerV2(AFDMetadataProviderMixin, NPUModelRunnerV2):
         super().load_model(load_dummy_weights, *args, **kwargs)
         if not self.connector.is_initialized:
             self.connector.init_afd_connector()
+        if self.connector.eplb is None and self.vllm_config.parallel_config.enable_eplb:
+            # The EPLB routing table is indexed by model layer id, so it is
+            # built once the model owns its MoE layers.
+            self.connector.configure_eplb(self.model.get_experts_layer_indices())
 
     # Native MRV2 imports its factory by value; scope that binding while
     # preserving Ascend's KV initialization (too large to copy). The native

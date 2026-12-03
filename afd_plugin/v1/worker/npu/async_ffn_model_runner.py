@@ -44,6 +44,8 @@ if TYPE_CHECKING:
     from vllm.tasks import SupportedTask
     from vllm.v1.kv_cache_interface import KVCacheConfig, KVCacheSpec
 
+    from afd_plugin.eplb.npu.runtime import FFNEplbRuntime
+
 
 logger = init_logger(__name__)
 
@@ -75,6 +77,9 @@ class AsyncNPUFFNModelRunner:
         self.layer_ids: tuple[int, ...] = ()
         self._layered_executor: AsyncCAMLayeredExecutor | None = None
         self._mega_executor: AsyncCAMMegaExecutor | None = None
+        # Retained for the EPLB weight mover; None when EPLB is disabled.
+        self._expert_weights: tuple[QuantizedExpertWeights, ...] | None = None
+        self.eplb: FFNEplbRuntime | None = None
         self.session = self.connector.ffn_session()
         self._first_step = True
         self.requested_mode: Literal["eager", "full"] = (
@@ -193,6 +198,15 @@ class AsyncNPUFFNModelRunner:
         )
         try:
             self.connector.init_afd_connector()
+            # Partial harnesses construct the runner without weights or a
+            # config; EPLB needs both, so an absent field means "disabled".
+            config = self.__dict__.get("vllm_config")
+            if (
+                self.__dict__.get("_expert_weights") is not None
+                and config is not None
+                and config.parallel_config.enable_eplb
+            ):
+                self._initialize_eplb()
             if self._mega_executor is not None:
                 assert self.connector.comm_args is not None
                 self._mega_executor.bind_communication(
@@ -331,6 +345,7 @@ class AsyncNPUFFNModelRunner:
             raise ValueError(
                 "layered GMM weights do not cover the remote MoE layer IDs"
             )
+        self._expert_weights = tuple(layers)
         capacity = cam_receive_capacity()
         if self.connector.extra_info.ffn_mega_moe:
             self._mega_executor = AsyncCAMMegaExecutor(
@@ -355,6 +370,41 @@ class AsyncNPUFFNModelRunner:
         )
         return expert_weight_signature(layers, capacity)
 
+    def _initialize_eplb(self) -> None:
+        """Build the FFN EPLB runtime after the CAM world and weights exist."""
+        from vllm.distributed import get_ep_group, get_eplb_group
+
+        from afd_plugin.eplb.control import EplbControl
+        from afd_plugin.eplb.npu.runtime import FFNEplbRuntime
+
+        if self._expert_weights is None:
+            raise RuntimeError("EPLB requires the routed expert weight views")
+        store = self.connector.graph_startup.store
+        if store is None:
+            raise RuntimeError("FFN EPLB requires the AFD rendezvous Store")
+        parallel = self.vllm_config.parallel_config
+        self.eplb = FFNEplbRuntime(
+            EplbControl(
+                store=store,
+                prefix=f"eplb/{self.connector.graph_startup.session_epoch}",
+            ),
+            rank=self.connector.topology.role_rank,
+            attn_size=self.connector.attn_size,
+            ffn_size=self.connector.ffn_size,
+            weights=self._expert_weights,
+            num_logical_experts=self.connector.num_routed_experts,
+            num_redundant_experts=parallel.eplb_config.num_redundant_experts,
+            ep_group=get_ep_group().device_group,
+            cpu_group=get_eplb_group().cpu_group,
+            session=self.session,
+        )
+
+    def _eplb_note_step(self) -> None:
+        # Partial harnesses build the runner without an EPLB runtime.
+        eplb = self.__dict__.get("eplb")
+        if eplb is not None:
+            eplb.note_step()
+
     @torch.inference_mode()
     def execute_connector_driven_step(self, shutdown_requested: bool = False) -> bool:
         step_afd_npu_profiler(self.prof)
@@ -369,6 +419,7 @@ class AsyncNPUFFNModelRunner:
             # Eager and graph modes use the same selected compute implementation.
             self._ffn_forward_connector_driven()
             self.session.after_step()
+            self._eplb_note_step()
             return True
         if not self._service_announced:
             self.connector.graph_startup.service_ready()
@@ -376,7 +427,11 @@ class AsyncNPUFFNModelRunner:
         # Match the reference's bounded submission count. Each DR still selects
         # ready work; this batch is not a request or model-forward boundary.
         self._submit_graph(len(self.layer_ids))
-        return self._complete_graph()
+        completed = self._complete_graph()
+        if completed:
+            # The device is idle here, so a rebalance may safely move weights.
+            self._eplb_note_step()
+        return completed
 
     def drain(self) -> None:
         self.session.drain(self._run_one_transaction)

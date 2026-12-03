@@ -830,8 +830,8 @@ _NPU_GRAPH = {
         ),
         pytest.param(
             {**_NPU_ASYNC, "par.enable_eplb": True},
-            _err("static expert"),
-            id="reject-async-cam-eplb",
+            _err("requires a model config with n_routed_experts"),
+            id="reject-async-cam-eplb-without-routed-experts",
         ),
     ],
 )

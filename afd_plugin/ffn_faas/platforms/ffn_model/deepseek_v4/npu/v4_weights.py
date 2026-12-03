@@ -91,6 +91,7 @@ class V4RoutedWeightOwner(nn.Module):
             enable_eplb=parallel.enable_eplb,
             enable_elastic_ep=parallel.enable_elastic_ep,
             redundant_experts=parallel.eplb_config.num_redundant_experts,
+            allow_eplb=parallel.enable_eplb,
         )
         self.num_redundant_experts = parallel.eplb_config.num_redundant_experts
         self.model = nn.Module()
@@ -170,7 +171,10 @@ class V4RoutedWeightOwner(nn.Module):
                 enable_eplb=parallel.enable_eplb,
                 enable_elastic_ep=parallel.enable_elastic_ep,
                 redundant_experts=parallel.eplb_config.num_redundant_experts,
-                dynamic_eplb=routed.dynamic_eplb,
+                # vLLM-Ascend 50d1866ba dropped the native dynamic flag; AFD
+                # owns the rebalance loop either way.
+                dynamic_eplb=getattr(routed, "dynamic_eplb", False),
+                allow_eplb=parallel.enable_eplb,
             )
             scheme = routed.quant_method.quant_method
             if scheme.quant_type != QuantType.W4A8:

@@ -241,12 +241,17 @@ def validate_npu_model_runner_v2_config(
     parallel = vllm_config.parallel_config
     validate_no_pp_or_cp(vllm_config)
     validate_afd_world_size(vllm_config, afd_config)
-    if (
-        not parallel.enable_expert_parallel
-        or parallel.enable_elastic_ep
-        or parallel.enable_eplb
-    ):
+    if not parallel.enable_expert_parallel or parallel.enable_elastic_ep:
         raise RuntimeError("AFD ModelRunnerV2 requires static expert parallelism")
+    if parallel.enable_eplb:
+        # AFD owns the EPLB loop (logical load on Attention, weight moves on
+        # FFN), so the native elastic/async state must stay off.
+        if afd_config.connector != AFD_ASYNC_CONNECTOR:
+            raise RuntimeError(
+                "AFD EPLB requires the Async CAM connector; synchronous CAM2P "
+                "and GPU paths keep static expert placement",
+            )
+        validate_afd_eplb_topology(vllm_config, afd_config)
     if (
         afd_config.connector == AFD_ASYNC_CONNECTOR
         and afd_config.is_attention_server
@@ -314,6 +319,33 @@ def validate_npu_model_runner_v2_config(
 
     if not has_afd_model_registration(vllm_config.model_config):
         raise RuntimeError("AFD ModelRunnerV2 requires a registered AFD model")
+
+
+def validate_afd_eplb_topology(vllm_config: VllmConfig, afd_config: AFDConfig) -> None:
+    """Admit dynamic EPLB only for a uniform physical-slot topology.
+
+    CAM addresses global physical slot ``p`` as rank ``p // slots_per_rank``,
+    so every FFN rank must own the same number of slots and the FFN role must
+    keep TP=1. The Attention routing table and the captured FFN graph are sized
+    from those numbers and cannot change while the pair is serving.
+    """
+    parallel = vllm_config.parallel_config
+    hf_config = vllm_config.model_config.hf_config
+    num_logical = getattr(hf_config, "n_routed_experts", None)
+    if num_logical is None:
+        raise RuntimeError("AFD EPLB requires a model config with n_routed_experts")
+    num_logical = int(num_logical)
+    num_redundant = parallel.eplb_config.num_redundant_experts
+    num_physical = num_logical + num_redundant
+    if num_physical % afd_config.num_ffn_ranks:
+        raise RuntimeError(
+            "AFD EPLB requires (n_routed_experts + num_redundant_experts) to "
+            f"divide by num_ffn_ranks: {num_physical} % {afd_config.num_ffn_ranks}",
+        )
+    if afd_config.is_ffn_server and parallel.tensor_parallel_size != 1:
+        raise RuntimeError("AFD EPLB requires FFN tensor_parallel_size=1")
+    if parallel.use_sequence_parallel_moe:
+        raise RuntimeError("AFD EPLB does not support sequence-parallel MoE")
 
 
 def normalize_qualname(value: str) -> str:

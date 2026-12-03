@@ -77,6 +77,11 @@ class AsyncCAMGraphStartup:
             transport_signature,
         )
 
+    @property
+    def store(self) -> Store | None:
+        """Return the rendezvous Store shared by both roles, after initialize."""
+        return self._store
+
     def _keys(self, stage: str, ranks: range) -> list[str]:
         return [f"{self._prefix}{stage}/{rank}" for rank in ranks]
 

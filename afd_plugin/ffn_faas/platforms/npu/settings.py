@@ -35,12 +35,24 @@ def validate_static_experts(
     enable_elastic_ep: bool,
     redundant_experts: int,
     dynamic_eplb: bool = False,
+    allow_eplb: bool = False,
 ) -> None:
-    """Keep native expert state resident without enabling unsupported relocation."""
-    if enable_eplb or enable_elastic_ep or redundant_experts != 0 or dynamic_eplb:
+    """Keep native expert state resident without enabling unsupported relocation.
+
+    ``allow_eplb`` admits AFD-owned EPLB: the native model keeps static
+    physical slots and AFD moves the expert rows between them. Elastic EP and
+    the native dynamic state stay rejected because they resize or replace the
+    buffers the captured graph points at.
+    """
+    if enable_elastic_ep or dynamic_eplb:
         raise ValueError(
-            "standalone CAM requires static expert placement; EPLB, elastic EP "
-            "and redundant experts are not supported"
+            "standalone CAM rejects elastic EP and native dynamic EPLB; "
+            "AFD EPLB moves weights between fixed physical slots"
+        )
+    if (enable_eplb or redundant_experts != 0) and not allow_eplb:
+        raise ValueError(
+            "standalone CAM requires static expert placement; EPLB and "
+            "redundant experts need AFD EPLB to be enabled"
         )
 
 

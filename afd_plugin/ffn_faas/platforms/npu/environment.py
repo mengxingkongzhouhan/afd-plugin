@@ -88,6 +88,7 @@ class AscendFFNEnvironment(FFNEnvironmentBase[FFNConfig]):
             enable_eplb=parallel.enable_eplb,
             enable_elastic_ep=parallel.enable_elastic_ep,
             redundant_experts=parallel.eplb_config.num_redundant_experts,
+            allow_eplb=parallel.enable_eplb,
         )
         from vllm.config import set_current_vllm_config
         from vllm.distributed import (

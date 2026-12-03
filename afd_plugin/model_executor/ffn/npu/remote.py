@@ -81,6 +81,8 @@ def _cam_gate_topk(
     gate: ReplicatedLinear,
     gate_input: torch.Tensor,
     input_ids: torch.Tensor | None,
+    *,
+    layer_idx: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Project the local V4 gate in FP32 and select routes on the same token rows."""
     logits = torch.nn.functional.linear(gate_input.float(), gate.weight_fp32)
@@ -140,7 +142,23 @@ def _cam_gate_topk(
 
     # Read the profile flag inside the op so graph replay uses the live routes.
     torch.ops.vllm.afd_balance_routing_ids_(ids, logits.shape[1], False)
+    # EPLB routes by global physical slot; the map is applied on the sending
+    # side exactly like vLLM's router does, so CAM keeps addressing slots by
+    # ``physical // slots_per_rank`` without knowing about placement.
+    _map_eplb_ids(ids, layer_idx)
     return weights.to(torch.float32), ids
+
+
+def _map_eplb_ids(ids: torch.Tensor, layer_idx: int) -> None:
+    """Apply the AFD EPLB routing table when the connector enabled one."""
+    from vllm.forward_context import is_forward_context_available
+
+    if not is_forward_context_available():
+        return
+    connector = _current_afd_metadata().connector
+    # Only the Async CAM connector owns a runtime; other paths leave it None.
+    if connector.eplb is not None:
+        connector.eplb_route_ids(ids, layer_idx)
 
 
 class AFDCAMP2PMoERunner(AFDRemoteMoERunner):
@@ -158,7 +176,11 @@ class AFDCAMP2PMoERunner(AFDRemoteMoERunner):
     ) -> torch.Tensor:
         if attention_gate is not None:
             weights, ids = _cam_gate_topk(
-                self.routed_experts, attention_gate, router_logits, input_ids
+                self.routed_experts,
+                attention_gate,
+                router_logits,
+                input_ids,
+                layer_idx=self.layer_idx,
             )
             return self._exchange(
                 hidden_states, routing=(ids, weights), shared_experts=shared_experts
@@ -217,7 +239,11 @@ class AFDAsyncCAMMoERunner(AFDRemoteMoERunner):
 
         assert attention_gate is not None, "Async CAM requires an Attention gate"
         topk_weights, topk_ids = _cam_gate_topk(
-            self.routed_experts, attention_gate, router_logits, input_ids
+            self.routed_experts,
+            attention_gate,
+            router_logits,
+            input_ids,
+            layer_idx=self.layer_idx,
         )
         dispatch_payload = prepare_cam_dispatch_payload(
             hidden_states,
@@ -346,7 +372,11 @@ class AFDAsyncMegaMoERunner(AFDRemoteMoERunner):
             ids = hidden_states.new_empty(shape, dtype=torch.int32)
         else:
             weights, ids = _cam_gate_topk(
-                self.routed_experts, gate, gate_input, input_ids
+                self.routed_experts,
+                gate,
+                gate_input,
+                input_ids,
+                layer_idx=self.layer_idx,
             )
         return build_mega_dispatch_payload(
             hidden_states, weights, ids, layout, inputs_are_local=local_routing

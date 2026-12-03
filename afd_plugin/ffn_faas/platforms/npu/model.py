@@ -120,6 +120,16 @@ class CAMRoutedModel:
         if group.world_size != self.ffn_ranks or group.rank_in_group != self.ffn_rank:
             raise ValueError("native expert group differs from the F world")
         adapter = self.adapter
+        # Physical slots per FFN rank. EPLB adds redundant experts and CAM
+        # addresses physical slots, so the native per-rank count is
+        # (n_routed_experts + num_redundant_experts) / F, not E / F.
+        num_physical = (
+            adapter.num_experts
+            + config.parallel_config.eplb_config.num_redundant_experts
+        )
+        if num_physical % self.ffn_ranks:
+            raise ValueError("physical experts must divide across F ranks")
+        self.local_experts = num_physical // self.ffn_ranks
         total = len(adapter.layer_indices) * self.local_experts
         completed = 0
         with set_current_vllm_config(config):
@@ -137,7 +147,7 @@ class CAMRoutedModel:
                     )
                 mapping = routed.expert_map
                 owned = validate_native_expert_map(
-                    num_experts=adapter.num_experts,
+                    num_experts=num_physical,
                     ffn_ranks=self.ffn_ranks,
                     ffn_rank=self.ffn_rank,
                     expert_map=mapping.cpu().tolist() if mapping is not None else None,
