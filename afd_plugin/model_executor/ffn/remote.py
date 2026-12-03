@@ -36,7 +36,7 @@ from vllm.model_executor.layers.quantization.base_config import QuantizationConf
 from vllm.model_executor.models.utils import extract_layer_index
 from vllm.platforms import current_platform
 
-from afd_plugin.config import parse_afd_config
+from afd_plugin.config import AFD_ASYNC_CONNECTOR, parse_afd_config
 from afd_plugin.connectors import (
     AFDConnectorFactory,
     AFDForwardContextMetadata,
@@ -390,14 +390,18 @@ def build_expert(
             "compute_gate_on_attention is set",
         )
     parallel_config = vllm_config.parallel_config
-    if parallel_config.enable_eplb:
-        raise RuntimeError(
-            "Remote MoE does not support Attention-local EPLB (enable_eplb)",
-        )
-    if parallel_config.eplb_config.num_redundant_experts != 0:
-        raise RuntimeError(
-            "Remote MoE does not support Attention-local redundant experts",
-        )
+    # Async CAM routes by global physical slot and keeps its routing table on
+    # the Attention side, so this parameter-free container never holds expert
+    # state. Every other path still rejects Attention-local EPLB.
+    if afd_config.connector != AFD_ASYNC_CONNECTOR:
+        if parallel_config.enable_eplb:
+            raise RuntimeError(
+                "Remote MoE does not support Attention-local EPLB (enable_eplb)",
+            )
+        if parallel_config.eplb_config.num_redundant_experts != 0:
+            raise RuntimeError(
+                "Remote MoE does not support Attention-local redundant experts",
+            )
     if vllm_config.aux_output_config.enable_return_routed_experts:
         raise RuntimeError(
             "Remote MoE does not support Attention-local routed_experts capture",
