@@ -728,7 +728,11 @@ class AFDDeepseekV4ForCausalLM(
             if experts.quant_type != QuantType.W8A8:
                 continue
             owner = cast("AscendRoutedExperts", experts.routed_experts)
-            if owner.dynamic_eplb or "w13_weight_scale_fp32" in owner.__dict__:
+            # vLLM-Ascend 50d1866ba dropped the native dynamic flag; AFD owns
+            # the rebalance loop, so an absent field means "not native dynamic".
+            if getattr(owner, "dynamic_eplb", False) or (
+                "w13_weight_scale_fp32" in owner.__dict__
+            ):
                 continue
             owner.w13_weight_scale_fp32 = cast(
                 torch.Tensor, owner.w13_weight_scale
@@ -793,7 +797,9 @@ def _extract_quantized_expert_weights(
         moe = cast("native.DeepseekV4MoE", layer.mlp)
         experts = cast("AscendMoERunner", moe.experts)
         owner = cast("AscendRoutedExperts", experts.routed_experts)
-        if owner.dynamic_eplb:
+        # The native dynamic flag is gone on vLLM-Ascend 50d1866ba; AFD's own
+        # rebalance keeps the same physical slots, so the layered GMM stays valid.
+        if getattr(owner, "dynamic_eplb", False):
             raise ValueError(
                 f"layered GMM layer {layer.layer_idx}: dynamic EPLB is unsupported"
             )
