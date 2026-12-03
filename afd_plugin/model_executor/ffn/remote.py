@@ -179,6 +179,18 @@ class AFDRemoteMoEMethod(FusedMoEMethodBase):
         # apply runs the shared experts while the routes are in flight.
         return True
 
+    @property
+    def supports_eplb(self) -> bool:
+        """Admit the global EPLB flag for this parameter-free container.
+
+        ``FusedMoEParallelConfig`` takes ``enable_eplb`` from the global
+        parallel config, so an AFD pair that runs EPLB builds this container in
+        EPLB mode even though it allocates no weights. The base check exists to
+        prove a quant method can relocate expert tensors; here there are none,
+        and ``create_weights`` stays empty, so nothing is moved on this side.
+        """
+        return True
+
     def create_weights(
         self,
         layer: RoutedExperts,
