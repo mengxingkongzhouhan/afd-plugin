@@ -262,7 +262,10 @@ class FFNEplbRuntime:
         self.rank = rank
         self.attn_size = attn_size
         self.ffn_size = ffn_size
-        self.weights = tuple(weights)
+        # Sort by model layer id: the Attention tables are indexed by the FFN
+        # layer list, which the connector publishes sorted, and target-then-draft
+        # construction order is not guaranteed to match it.
+        self.weights = tuple(sorted(weights, key=lambda layer: layer.layer_idx))
         # Native per-layer views, when the model exposed them. They include the
         # MC2 fused scales that the GMM does not read but the FUSED_MC2 path
         # does, so moving them keeps both views of one expert consistent.

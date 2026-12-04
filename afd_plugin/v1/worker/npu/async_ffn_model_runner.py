@@ -383,11 +383,16 @@ class AsyncNPUFFNModelRunner:
         if store is None:
             raise RuntimeError("FFN EPLB requires the AFD rendezvous Store")
         parallel = self.vllm_config.parallel_config
-        # Prefer the native views: they also cover tensors the GMM never reads
-        # (for example the FUSED_MC2 fused scales), so a rebalance cannot leave
-        # a stale derived copy behind. Fall back to the exported tensors.
-        get_views = getattr(self.model, "get_eplb_weight_views", None)
-        expert_views = get_views() if get_views is not None else None
+        # The views must cover the same models the executor was built from:
+        # target first, then the DSpark draft. They also carry tensors the GMM
+        # never reads (FUSED_MC2 fused scales), so a rebalance cannot leave a
+        # stale derived copy behind.
+        views: list[list[torch.Tensor]] = []
+        for model in (self.model, self.draft_model):
+            get_views = getattr(model, "get_eplb_weight_views", None)
+            if get_views is not None:
+                views.extend(get_views())
+        expert_views = views or None
         self.eplb = FFNEplbRuntime(
             EplbControl(
                 store=store,
