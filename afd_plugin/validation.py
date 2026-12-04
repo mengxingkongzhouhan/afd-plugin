@@ -344,6 +344,16 @@ def validate_afd_eplb_topology(vllm_config: VllmConfig, afd_config: AFDConfig) -
         )
     if afd_config.is_ffn_server and parallel.tensor_parallel_size != 1:
         raise RuntimeError("AFD EPLB requires FFN tensor_parallel_size=1")
+    if afd_config.is_attention_server and parallel.data_parallel_size != 1:
+        # The rebalance barrier waits for every Attention rank to park, and a
+        # rank only parks inside execute_model. With DP > 1 an idle group never
+        # enters a step, so the barrier can never complete and the pair hangs
+        # until the EPLB timeout. TP ranks always execute together, so DP1 is
+        # safe. Background parking will lift this once it lands.
+        raise RuntimeError(
+            "AFD EPLB currently requires Attention data_parallel_size=1; "
+            "keep TP for the Attention role and set --data-parallel-size 1",
+        )
     if parallel.use_sequence_parallel_moe:
         raise RuntimeError("AFD EPLB does not support sequence-parallel MoE")
 
