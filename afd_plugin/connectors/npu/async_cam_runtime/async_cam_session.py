@@ -193,6 +193,13 @@ class PullCAMSession(FFNExecutionSession):
         import torch
 
         assert self.comm_args is not None
+        # `.item()` synchronizes a stream, which ACL graph capture forbids. The
+        # capture pass runs the model directly (no Attention step context), so
+        # this fence must stand down while the stream is being captured; the
+        # first real replay reports the status instead.
+        is_capturing = getattr(torch.npu, "is_current_stream_capturing", None)
+        if is_capturing is not None and is_capturing():
+            return
         # The model runner batches this fence outside the DBO receive hook.
         status = int(self.comm_args.view(torch.int64)[PULL_FAILURE_INDEX].item())
         if status:
