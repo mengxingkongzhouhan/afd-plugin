@@ -44,8 +44,10 @@ def route_and_record_(
     rows = logical.shape[0]
     row_index = torch.arange(rows, device=logical.device) % table.shape[0]
     physical = table[row_index[:, None], logical]
-    counts = torch.bincount(logical.reshape(-1), minlength=load.shape[1])
-    load[layer_row].add_(counts.to(load.dtype))
+    # ``bincount`` lowers to a host-side scalar read on NPU and aborts ACL graph
+    # capture, so accumulate with a device-side scatter add instead.
+    ones = torch.ones(logical.numel(), dtype=load.dtype, device=logical.device)
+    load[layer_row].scatter_add_(0, logical.reshape(-1), ones)
     topk_ids.copy_(physical.to(topk_ids.dtype))
 
 
