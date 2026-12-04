@@ -94,6 +94,13 @@ def apply_afd_ascend_patches_if_needed() -> None:
     # before the first Attention-side gate runs.
     from afd_plugin.compat.npu import routing_ids  # noqa: F401
 
+    # Keep the stacked expert layout the FFN kernels read; vLLM-Ascend splits
+    # it into per-expert lists whenever EPLB is enabled.
+    from afd_plugin.compat.patches.npu.eplb_weight_layout import (
+        apply_eplb_weight_layout_patch,
+    )
+
+    apply_eplb_weight_layout_patch()
     apply_afd_ascend_config_patch_if_needed()
     _PATCHES_APPLIED = True
 
