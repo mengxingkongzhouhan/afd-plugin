@@ -135,7 +135,10 @@ pair with `TimeoutError` instead of serving a mismatched placement.
   storages, so the captured graph keeps its addresses and the startup
   signature (`expert_weights.signature()`) is unchanged. The move runs over the
   FFN-only expert-parallel group, from the FFN receiver thread, after
-  `pull_has_active_source()` reports the window drained.
+  `pull_has_active_source()` reports the window drained. vLLM-Ascend rebuilds
+  W4A8/W8A8 experts as per-expert lists when EPLB is enabled and deletes the
+  stacked tensors, so the FFN role opts out of that layout
+  (`_keep_stacked_expert_weights`) and keeps the tensors AFD moves.
 - Parking happens at an engine-step boundary: `attention_step()` for Attention
   and after `_complete_graph()` for FFN. Neither runs inside a captured graph.
 

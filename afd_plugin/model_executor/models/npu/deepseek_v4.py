@@ -496,6 +496,26 @@ class AFDDeepseekV4DecoderLayer(native.DeepseekV4DecoderLayer):
         )
 
 
+def _keep_stacked_expert_weights(layers) -> None:
+    """Opt out of vLLM-Ascend's per-expert weight lists for AFD-managed EPLB.
+
+    Patch reason: vLLM-Ascend 50d1866ba rebuilds W4A8/W8A8 expert tensors as
+    per-expert lists (and deletes ``w13_weight``/``w2_weight`` and their scales)
+    whenever ``enable_eplb`` is set. AFD moves expert rows in place over the
+    stacked tensors, so the FFN role must keep that layout.
+    Patch functionality: flips the quant method's list mode before weight
+    finalization; no upstream code is copied.
+    """
+    for layer in layers:
+        if not isinstance(layer, AFDDeepseekV4DecoderLayer) or not layer.is_moe_layer:
+            continue
+        experts = cast("AscendMoERunner", layer.mlp.experts)
+        routed = cast("AscendRoutedExperts", experts.routed_experts)
+        scheme = cast(AscendFusedMoEMethod, routed.quant_method).quant_method
+        if hasattr(scheme, "use_expert_weight_list"):
+            scheme.use_expert_weight_list = False
+
+
 @native.support_torch_compile
 class AFDDeepseekV4Model(AFDModelHooks, native.DeepseekV4Model):
     """DSV4 model with role-local Attention/FFN allocations."""
@@ -574,6 +594,16 @@ class AFDDeepseekV4Model(AFDModelHooks, native.DeepseekV4Model):
             prefix=f"{prefix}.layers",
         )
         # ### PATCH END: role-local decoder factory
+
+        # ### PATCH START: keep stacked expert tensors for AFD-owned EPLB
+        # vLLM-Ascend 50d1866ba rebuilds W4A8/W8A8 experts as per-expert lists
+        # whenever `enable_eplb` is set, then deletes `w13_weight`, `w2_weight`
+        # and their scales. AFD's layered and Mega kernels read the stacked
+        # tensors and move rows in place, so the FFN role keeps that layout and
+        # runs its own rebalance loop instead of the native one.
+        if self.afd_config.role == "ffn" and (vllm_config.parallel_config.enable_eplb):
+            _keep_stacked_expert_weights(self.layers)
+        # ### PATCH END: keep stacked expert tensors for AFD-owned EPLB
 
         # Decoder layers run in order, so their OTP collectives can reuse the
         # same address-stable scratch storage during profiling and graph replay.
