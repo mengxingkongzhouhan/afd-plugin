@@ -257,7 +257,10 @@ class FFNEplbRuntime:
         if not weights:
             raise ValueError("EPLB requires at least one routed MoE layer")
         if expert_views is not None and len(expert_views) != len(weights):
-            raise ValueError("EPLB expert views do not cover every routed layer")
+            raise ValueError(
+                "EPLB expert views do not cover every routed layer: "
+                f"{len(expert_views)} views for {len(weights)} weight layers",
+            )
         self.control = control
         self.rank = rank
         self.attn_size = attn_size

@@ -796,10 +796,10 @@ class AFDDeepseekV4ForCausalLM(
         """
         views: list[list[torch.Tensor]] = []
         for layer in self.model.layers:
-            if (
-                not isinstance(layer, AFDDeepseekV4DecoderLayer)
-                or not layer.is_moe_layer
-            ):
+            # Mirror `_extract_quantized_expert_weights`: the predicate is the
+            # flag, not the class, because a draft/MTP layer is a different
+            # class but still owns routed experts.
+            if not getattr(layer, "is_moe_layer", False):
                 continue
             experts = cast("AscendMoERunner", layer.mlp.experts)
             routed = cast("AscendRoutedExperts", experts.routed_experts)
