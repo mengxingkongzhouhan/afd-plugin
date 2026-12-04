@@ -152,6 +152,9 @@ class AsyncCAMGraphStartup:
                 plans.append(FFNGraphPlan(**fields))
             self.mode = resolve_ffn_mode(plans)
             ffn_plan = plans[0]
+            # Keep the published plan: it is the only complete layer list,
+            # because the FFN role also loads the draft/MTP model.
+            self.ffn_plan = ffn_plan
             validate_transport = self.mode == "full" or any(
                 entry["transport"].startswith("pull_v1:") for entry in entries
             )

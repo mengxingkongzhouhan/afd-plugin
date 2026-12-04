@@ -341,9 +341,14 @@ class AFDNPUAttentionModelRunnerV2(AFDMetadataProviderMixin, NPUModelRunnerV2):
         if not self.connector.is_initialized:
             self.connector.init_afd_connector()
         if self.connector.eplb is None and self.vllm_config.parallel_config.enable_eplb:
-            # The EPLB routing table is indexed by model layer id, so it is
-            # built once the model owns its MoE layers.
-            self.connector.configure_eplb(self.model.get_experts_layer_indices())
+            # Use the FFN role's published layer list: it is the only complete
+            # one, because the FFN role also holds the draft/MTP model. Fall
+            # back to the local model for eager harnesses without a handshake.
+            layer_ids = (
+                self.connector.graph_startup.ffn_plan.layer_ids
+                or self.model.get_experts_layer_indices()
+            )
+            self.connector.configure_eplb(layer_ids)
 
     # Native MRV2 imports its factory by value; scope that binding while
     # preserving Ascend's KV initialization (too large to copy). The native
