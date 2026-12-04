@@ -782,6 +782,26 @@ class AFDDeepseekV4ForCausalLM(
     ) -> "tuple[list[QuantizedExpertWeights], str]":
         return _extract_quantized_expert_weights(self.model.layers)
 
+    def get_eplb_weight_views(self) -> list[list[torch.Tensor]]:
+        """Return per-layer expert tensors in the native EPLB shape.
+
+        The native views also carry the FUSED_MC2 scales, which AFD's kernels do
+        not read but the MC2 path does, so moving them keeps both views of one
+        expert consistent across a rebalance. Layer order matches
+        ``get_quantized_expert_weights``: MoE layers only, in model order.
+        """
+        views: list[list[torch.Tensor]] = []
+        for layer in self.model.layers:
+            if (
+                not isinstance(layer, AFDDeepseekV4DecoderLayer)
+                or not layer.is_moe_layer
+            ):
+                continue
+            experts = cast("AscendMoERunner", layer.mlp.experts)
+            routed = cast("AscendRoutedExperts", experts.routed_experts)
+            views.append(list(routed.get_expert_weights()))
+        return views
+
     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
         # Only the gate-on-Attention configuration gives Attention a router; with
         # the gate on FFN its MoE slot is a parameter-free transfer shell.

@@ -383,6 +383,11 @@ class AsyncNPUFFNModelRunner:
         if store is None:
             raise RuntimeError("FFN EPLB requires the AFD rendezvous Store")
         parallel = self.vllm_config.parallel_config
+        # Prefer the native views: they also cover tensors the GMM never reads
+        # (for example the FUSED_MC2 fused scales), so a rebalance cannot leave
+        # a stale derived copy behind. Fall back to the exported tensors.
+        get_views = getattr(self.model, "get_eplb_weight_views", None)
+        expert_views = get_views() if get_views is not None else None
         self.eplb = FFNEplbRuntime(
             EplbControl(
                 store=store,
@@ -397,6 +402,7 @@ class AsyncNPUFFNModelRunner:
             ep_group=get_ep_group().device_group,
             cpu_group=get_eplb_group().cpu_group,
             session=self.session,
+            expert_views=expert_views,
         )
 
     def _eplb_note_step(self) -> None:

@@ -251,15 +251,26 @@ class FFNEplbRuntime:
         ep_group: object,
         cpu_group: object,
         session: object,
+        expert_views: Sequence[Sequence[torch.Tensor]] | None = None,
         drain_timeout_s: float = 30.0,
     ) -> None:
         if not weights:
             raise ValueError("EPLB requires at least one routed MoE layer")
+        if expert_views is not None and len(expert_views) != len(weights):
+            raise ValueError("EPLB expert views do not cover every routed layer")
         self.control = control
         self.rank = rank
         self.attn_size = attn_size
         self.ffn_size = ffn_size
         self.weights = tuple(weights)
+        # Native per-layer views, when the model exposed them. They include the
+        # MC2 fused scales that the GMM does not read but the FUSED_MC2 path
+        # does, so moving them keeps both views of one expert consistent.
+        self._expert_views = (
+            tuple(tuple(layer) for layer in expert_views)
+            if expert_views is not None
+            else None
+        )
         self.ep_group = ep_group
         self.session = session
         self.drain_timeout_s = drain_timeout_s
@@ -278,7 +289,9 @@ class FFNEplbRuntime:
         )
         self._applied_epoch = 0
 
-    def _weight_tensors(self, layer: int):
+    def _weight_tensors(self, layer: int) -> list[torch.Tensor]:
+        if self._expert_views is not None:
+            return list(self._expert_views[layer])
         weights = self.weights[layer]
         tensors = [weights.w13, weights.w2, weights.w13_scale, weights.w2_scale]
         for optional in (weights.w13_bias, weights.w2_bias):
