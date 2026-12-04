@@ -466,6 +466,9 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
         store = self.graph_startup.store
         if store is None:
             raise RuntimeError("Attention EPLB requires the AFD rendezvous Store")
+        # Registration-only import: defines torch.ops.vllm.afd_eplb_route_and_record_
+        # before the first routing call captures the map.
+        from afd_plugin.eplb.npu import ops as _eplb_ops  # noqa: F401
         from afd_plugin.eplb.control import EplbControl
         from afd_plugin.eplb.npu.runtime import AttentionEplbRuntime
 
