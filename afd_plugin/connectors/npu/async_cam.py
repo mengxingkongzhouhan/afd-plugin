@@ -468,8 +468,8 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
             raise RuntimeError("Attention EPLB requires the AFD rendezvous Store")
         # Registration-only import: defines torch.ops.vllm.afd_eplb_route_and_record_
         # before the first routing call captures the map.
-        from afd_plugin.eplb.npu import ops as _eplb_ops  # noqa: F401
         from afd_plugin.eplb.control import EplbControl
+        from afd_plugin.eplb.npu import ops as _eplb_ops  # noqa: F401
         from afd_plugin.eplb.npu.runtime import AttentionEplbRuntime
 
         self.eplb = AttentionEplbRuntime(
@@ -477,6 +477,9 @@ class CAMAsyncAFDConnector(AFDConnectorBase):
             EplbControl(
                 store=store,
                 prefix=f"eplb/{self.graph_startup.session_epoch}",
+                # Attention ranks park on the same step count, so a missing
+                # acknowledgement means the ranks fell out of lockstep.
+                park_timeout_s=5.0,
             ),
             rank=self.world_rank,
             attn_size=self.attn_size,

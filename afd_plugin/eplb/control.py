@@ -52,6 +52,9 @@ class EplbControl:
     store: EplbStore
     prefix: str = "eplb"
     timeout_s: float = DEFAULT_TIMEOUT_SECONDS
+    # Attention ranks park on a deterministic step count, so waiting for their
+    # acknowledgements is an assertion, not a long synchronization point.
+    park_timeout_s: float | None = None
     poll_s: float = POLL_SECONDS
 
     def _key(self, name: str, epoch: int, rank: int | None = None) -> str:
@@ -62,14 +65,15 @@ class EplbControl:
     def _publish(self, key: str, value: bytes = b"1") -> None:
         self.store.set(key, value)
 
-    def _wait(self, keys: list[str], what: str) -> None:
-        deadline = time.monotonic() + self.timeout_s
+    def _wait(self, keys: list[str], what: str, timeout_s: float | None = None) -> None:
+        limit = self.timeout_s if timeout_s is None else timeout_s
+        deadline = time.monotonic() + limit
         while True:
             if self.store.check(keys):
                 return
             if time.monotonic() >= deadline:
                 raise TimeoutError(
-                    f"EPLB {what} timed out after {self.timeout_s:.0f}s; "
+                    f"EPLB {what} timed out after {limit:.0f}s; "
                     "the peer role may have stopped"
                 )
             time.sleep(self.poll_s)
@@ -102,6 +106,7 @@ class EplbControl:
         self._wait(
             [self._key("parked", epoch, rank) for rank in attn_ranks],
             f"Attention ranks to park for epoch {epoch}",
+            timeout_s=self.park_timeout_s,
         )
 
     def publish_plan(self, epoch: int, payload: bytes) -> None:
