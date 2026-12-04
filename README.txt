@@ -1,60 +1,103 @@
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223] WorkerProc hit an exception.
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223] Traceback (most recent call last):
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/executor/multiproc_executor.py", line 1211, in _execute_worker_rpc
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     output = func(*args, **kwargs)
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]              ^^^^^^^^^^^^^^^^^^^^^
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/ffn_worker.py", line 162, in start_ffn_server_loop
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self.model_runner.initialize_afd_connector()
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/async_ffn_model_runner.py", line 209, in initialize_afd_connector
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self._initialize_eplb()
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/async_ffn_model_runner.py", line 396, in _initialize_eplb
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self.eplb = FFNEplbRuntime(
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]                 ^^^^^^^^^^^^^^^
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/eplb/npu/runtime.py", line 260, in __init__
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     raise ValueError(
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223] ValueError: EPLB expert views do not cover every routed layer: 43 views for 46 weight layers
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223] Traceback (most recent call last):
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/executor/multiproc_executor.py", line 1211, in _execute_worker_rpc
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     output = func(*args, **kwargs)
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]              ^^^^^^^^^^^^^^^^^^^^^
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/ffn_worker.py", line 162, in start_ffn_server_loop
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self.model_runner.initialize_afd_connector()
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/async_ffn_model_runner.py", line 209, in initialize_afd_connector
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self._initialize_eplb()
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/async_ffn_model_runner.py", line 396, in _initialize_eplb
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     self.eplb = FFNEplbRuntime(
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]                 ^^^^^^^^^^^^^^^
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/eplb/npu/runtime.py", line 260, in __init__
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223]     raise ValueError(
-(Worker_DP5_EP5 pid=37799) ERROR 12-04 03:52:24 [multiproc_executor.py:1223] ValueError: EPLB expert views do not cover every routed layer: 43 views for 46 weight layers
-
-
-
-
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091] WorkerProc failed to start.
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091] Traceback (most recent call last):
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/vllm-workspace/vllm/vllm/v1/executor/multiproc_executor.py", line 1057, in worker_main
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     worker = WorkerProc(*args, **kwargs)
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/vllm-workspace/vllm/vllm/tracing/otel.py", line 175, in sync_wrapper
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     return func(*args, **kwargs)
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]            ^^^^^^^^^^^^^^^^^^^^^
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/vllm-workspace/vllm/vllm/v1/executor/multiproc_executor.py", line 822, in __init__
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self.worker.load_model()
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/vllm-workspace/vllm-ascend/vllm_ascend/worker/worker.py", line 1047, in load_model
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self.model_runner.load_model()
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/attention_model_runner_v2.py", line 342, in load_model
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self.connector.init_afd_connector()
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam.py", line 362, in init_afd_connector
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self._session.initialize(f"npu:{self.local_rank}", self.group_name)
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam_runtime/async_cam_session.py", line 148, in initialize
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self.startup.phase("pull-initialized")
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam_runtime/async_cam_startup.py", line 126, in phase
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self._wait(self._keys(stage, range(self.world_size)))
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam_runtime/async_cam_startup.py", line 115, in _wait
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     self.check_failure()
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam_runtime/async_cam_startup.py", line 100, in check_failure
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091]     raise RuntimeError(self._store.get(signal).decode())
-(Worker_DP1_TP3_EP7 pid=33988) ERROR 12-04 03:52:24 [multiproc_executor.py:1091] RuntimeError: EPLB expert views do not cover every routed layer: 43 views for 46 weight layers
-
-
+(EngineCore_DP1 pid=42241) INFO 12-04 06:18:18 [utils.py:419] Using LBNHC KV cache layout.
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223] WorkerProc hit an exception.
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223] Traceback (most recent call last):
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/executor/multiproc_executor.py", line 1211, in _execute_worker_rpc
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     output = func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]              ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/worker/worker.py", line 801, in determine_available_memory
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     self.model_runner.profile_run(randomize_inputs=randomize_inputs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/worker/v2/model_runner.py", line 900, in profile_run
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     self._dummy_run(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/worker/gpu/eplb_utils.py", line 55, in wrapper
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return fn(self, *args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/worker/v2/model_runner.py", line 1375, in _dummy_run
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     output = super()._dummy_run(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]              ^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/worker/gpu/eplb_utils.py", line 55, in wrapper
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return fn(self, *args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/worker/gpu/model_runner.py", line 966, in _dummy_run
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     self.execute_model(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/v1/worker/npu/attention_model_runner_v2.py", line 525, in execute_model
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return super().execute_model(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/observability/runtime_guard/hooks.py", line 78, in wrapper
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return execute_model_fn(self, scheduler_output, *args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/worker/v2/model_runner.py", line 807, in execute_model
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     output = super().execute_model(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]              ^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return func(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/v1/worker/gpu/model_runner.py", line 2164, in execute_model
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     model_output = self.model(**model_inputs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self._call_impl(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return forward_call(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/models/deepseek_v4/model.py", line 1123, in forward
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     hidden_states = self.model(input_ids, positions, intermediate_tensors, inputs_embeds)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm/vllm/compilation/decorators.py", line 538, in __call__
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self.forward(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/models/deepseek_v4/model.py", line 978, in forward
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     hidden_states, residual = layer(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]                               ^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self._call_impl(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return forward_call(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/vllm-workspace/vllm-ascend/vllm_ascend/models/deepseek_v4/model.py", line 798, in forward
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     hidden_states = self.mlp(hidden_states, input_ids=input_ids)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self._call_impl(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return forward_call(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/model_executor/models/npu/deepseek_v4.py", line 237, in forward
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self.experts(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1776, in _wrapped_call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return self._call_impl(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/nn/modules/module.py", line 1787, in _call_impl
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     return forward_call(*args, **kwargs)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/model_executor/ffn/npu/remote.py", line 241, in forward
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     topk_weights, topk_ids = _cam_gate_topk(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]                              ^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/model_executor/ffn/npu/remote.py", line 148, in _cam_gate_topk
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     _map_eplb_ids(ids, layer_idx)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/model_executor/ffn/npu/remote.py", line 161, in _map_eplb_ids
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     connector.eplb_route_ids(ids, layer_idx)
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/workspace/afd-plugin/afd_plugin/connectors/npu/async_cam.py", line 490, in eplb_route_ids
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     torch.ops.vllm.afd_eplb_route_and_record_(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/_ops.py", line 1319, in __getattr__
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223]     raise AttributeError(
+(Worker_DP0_TP3_EP3 pid=42282) ERROR 12-04 06:18:19 [multiproc_executor.py:1223] AttributeError: '_OpNamespace' 'vllm' object has no attribute 'afd_eplb_route_and_record_'
