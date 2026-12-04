@@ -159,22 +159,20 @@ class AttentionEplbRuntime:
             (len(self.layer_ids), self.num_logical), dtype=torch.int32, device=device
         )
         self._applied_epoch = 0
-        self._steps_since_check = 0
+        self._steps = 0
 
     def note_step(self) -> None:
-        """Fold one engine step; park and install a plan when one is announced."""
-        self._steps_since_check += 1
-        epoch = self.control.requested_epoch()
-        if epoch is None and (
-            self.rank == 0 and self._steps_since_check % self.step_interval == 0
-        ):
-            # The leader schedules rounds; every other rank follows the key so
-            # rows never disagree about which epoch is current.
-            epoch = self._applied_epoch + 1
-            self.control.request(epoch)
-        if epoch is None or epoch <= self._applied_epoch:
+        """Park on a deterministic local step count, not on a propagated key.
+
+        Every Attention rank counts its own steps and stops on the same index,
+        so one CAM round is never split by a rank that noticed the round one
+        step earlier and stopped dispatching while its peers were still inside
+        the collective. The Store only exchanges the load window and the plan.
+        """
+        self._steps += 1
+        if self._steps % self.step_interval:
             return
-        self._rebalance(epoch)
+        self._rebalance(self._applied_epoch + 1)
 
     @contextmanager
     def step(self) -> Iterator[None]:
@@ -203,7 +201,12 @@ class AttentionEplbRuntime:
         )
         self.control.publish_parked(epoch, self.rank)
         if self.rank == 0:
+            # Announce the round for the FFN role only; Attention ranks already
+            # parked on their own step count.
+            self.control.request(epoch)
             attn_ranks = range(self.attn_size)
+            # Every rank parks on the same step, so this is an assertion against
+            # a rank that fell out of lockstep rather than a long wait.
             self.control.wait_parked(epoch, attn_ranks)
             payloads = [self.control.read_window(epoch, peer) for peer in attn_ranks]
             aggregate = aggregate_windows(
