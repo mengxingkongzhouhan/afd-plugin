@@ -511,7 +511,11 @@ def _keep_stacked_expert_weights(layers) -> None:
             continue
         experts = cast("AscendMoERunner", layer.mlp.experts)
         routed = cast("AscendRoutedExperts", experts.routed_experts)
-        scheme = cast(AscendFusedMoEMethod, routed.quant_method).quant_method
+        # Ascend wraps the concrete quant method in an adapter; the list flag
+        # lives on the inner method. Accept both shapes so a future wrapper does
+        # not need another type import.
+        adapter = routed.quant_method
+        scheme = getattr(adapter, "quant_method", adapter)
         if hasattr(scheme, "use_expert_weight_list"):
             scheme.use_expert_weight_list = False
 
