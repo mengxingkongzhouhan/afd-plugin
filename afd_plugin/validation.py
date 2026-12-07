@@ -244,12 +244,10 @@ def validate_npu_model_runner_v2_config(
     parallel = vllm_config.parallel_config
     validate_no_pp_or_cp(vllm_config)
     validate_afd_world_size(vllm_config, afd_config)
-    if (
-        not parallel.enable_expert_parallel
-        or parallel.enable_elastic_ep
-        or parallel.enable_eplb
-    ):
+    if not parallel.enable_expert_parallel or parallel.enable_elastic_ep:
         raise RuntimeError("AFD ModelRunnerV2 requires static expert parallelism")
+    if parallel.enable_eplb:
+        validate_afd_eplb_topology(vllm_config, afd_config)
     if (
         afd_config.connector == AFD_ASYNC_CONNECTOR
         and afd_config.is_attention_server
@@ -317,6 +315,45 @@ def validate_npu_model_runner_v2_config(
 
     if not has_afd_model_registration(vllm_config.model_config):
         raise RuntimeError("AFD ModelRunnerV2 requires a registered AFD model")
+
+
+def validate_afd_eplb_topology(vllm_config: VllmConfig, afd_config: AFDConfig) -> None:
+    """Admit EPLB only where the FFN role owns routing and every expert weight.
+
+    A rebalance moves expert rows between the physical slots of the FFN
+    expert-parallel group. That is a single-process concern only when the FFN
+    role computes the gate: with the gate on Attention the ids are decided
+    before dispatch, so a placement change could never reach them.
+    """
+    parallel = vllm_config.parallel_config
+    hf_config = vllm_config.model_config.hf_config
+    if afd_config.connector != CAMP2P_CONNECTOR:
+        raise RuntimeError(
+            "AFD EPLB requires the synchronous CAMP2P connector, where the FFN "
+            f"role owns the gate and the routed experts; got {afd_config.connector}",
+        )
+    if afd_config.compute_gate_on_attention:
+        raise RuntimeError(
+            "AFD EPLB requires compute_gate_on_attention=false: the FFN role "
+            "must own the gate, the routing and the expert weights",
+        )
+    num_logical = getattr(hf_config, "n_routed_experts", None)
+    if num_logical is None:
+        raise RuntimeError("AFD EPLB requires a model config with n_routed_experts")
+    num_physical = int(num_logical) + parallel.eplb_config.num_redundant_experts
+    if num_physical % afd_config.num_ffn_ranks:
+        raise RuntimeError(
+            "AFD EPLB requires (n_routed_experts + num_redundant_experts) to "
+            f"divide by num_ffn_ranks: {num_physical} % {afd_config.num_ffn_ranks}",
+        )
+    if afd_config.is_ffn_server and parallel.tensor_parallel_size != 1:
+        # The FFN role expresses its expert ranks as data parallelism, so with
+        # TP=1 the expert-parallel group spans the whole FFN world and the move
+        # transfers a complete expert row between them. A TP-sharded expert
+        # would move a partial tensor.
+        raise RuntimeError("AFD EPLB requires FFN tensor_parallel_size=1")
+    if parallel.use_sequence_parallel_moe:
+        raise RuntimeError("AFD EPLB does not support sequence-parallel MoE")
 
 
 def normalize_qualname(value: str) -> str:
