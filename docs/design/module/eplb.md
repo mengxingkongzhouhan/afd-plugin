@@ -124,18 +124,22 @@ A minimal FFN-side launch addition:
 
 ```bash
 --enable-eplb \
---eplb-config '{"num_redundant_experts": 32, "step_interval": 100, "window_size": 50}'
+--eplb-config '{"num_redundant_experts": 0, "step_interval": 100, "window_size": 50}'
 ```
 
-`(n_routed_experts + num_redundant_experts)` must divide by the FFN rank count,
-and `num_redundant_experts` has to be large enough to have anything to balance
-(vLLM's default of `None` only makes the count divisible).
+`(n_routed_experts + num_redundant_experts)` must divide by the FFN rank count.
+Redundancy is optional: with `num_redundant_experts = 0` the policy still
+permutes which logical expert lives on which FFN rank and balances the
+per-rank totals; it just cannot split one hot expert across ranks. A positive
+count replicates the hottest experts at the cost of `(E + R) / F` expert slots
+per rank. vLLM's `None` default only makes the physical count divisible, which
+is zero whenever `E` already divides by the FFN rank count.
 
 ## Validation
 
 - `tests/unit/eplb/test_ffn.py` covers the lifecycle on CPU with a fake
-  controller: inert before registration, the four hook delegations, the
-  suppression guard, and the Ascend/upstream controller selection.
+  controller: inert before registration, the four hook delegations, a failed
+  registration, and the Ascend/upstream controller selection.
 - `tests/unit/config/test_validation.py` covers the admission rules, including
   gate-on-Attention, FFN TP/DP, indivisible physical counts and SP MoE.
 - Device validation needs A3 hardware. Check numerics across a rebalance, not
