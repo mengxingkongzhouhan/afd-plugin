@@ -418,6 +418,18 @@ def build_expert(
             "experts; enable EPLB with compute_gate_on_attention=false, where "
             "the FFN role owns the gate and the expert weights",
         )
+    if (
+        parallel_config.eplb_config.num_redundant_experts != 0
+        and not parallel_config.enable_eplb
+    ):
+        # Extra physical slots carry no route unless EPLB places one there.
+        # Allocating them without the loop only costs memory and hides the
+        # misconfiguration behind a working-looking deployment.
+        raise RuntimeError(
+            "Remote MoE allocates redundant experts only under EPLB: enable "
+            "--enable-eplb with compute_gate_on_attention=false, or set "
+            "num_redundant_experts=0",
+        )
     if vllm_config.aux_output_config.enable_return_routed_experts:
         raise RuntimeError(
             "Remote MoE does not support Attention-local routed_experts capture",

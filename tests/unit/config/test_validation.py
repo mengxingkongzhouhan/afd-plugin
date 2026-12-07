@@ -833,6 +833,16 @@ _NPU_GRAPH = {
             _err("requires the synchronous CAMP2P connector"),
             id="reject-async-cam-eplb",
         ),
+        pytest.param(
+            {**_NPU_SYNC, "par.eplb_config.num_redundant_experts": 2},
+            _err("redundant experts require --enable-eplb"),
+            id="reject-redundant-without-eplb",
+        ),
+        pytest.param(
+            {**_NPU_ASYNC, "par.eplb_config.num_redundant_experts": 2},
+            _err("redundant experts require --enable-eplb"),
+            id="reject-redundant-without-eplb-async-cam",
+        ),
     ],
 )
 def test_npu_v2_validator_outcome(mrv2_config, overrides, error):
@@ -905,6 +915,15 @@ def test_npu_v2_validator_outcome(mrv2_config, overrides, error):
             },
             _err("sequence-parallel MoE"),
             id="reject-eplb-sp-moe",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "par.enable_eplb": True,
+                "par.eplb_config.num_redundant_experts": 2,
+            },
+            None,
+            id="accept-eplb-redundant",
         ),
     ],
 )

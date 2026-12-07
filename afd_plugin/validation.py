@@ -246,6 +246,21 @@ def validate_npu_model_runner_v2_config(
     validate_afd_world_size(vllm_config, afd_config)
     if not parallel.enable_expert_parallel or parallel.enable_elastic_ep:
         raise RuntimeError("AFD ModelRunnerV2 requires static expert parallelism")
+    # ``eplb_config`` ships with ``enable_eplb``; a minimal config object that
+    # lacks the field cannot have asked for redundancy either.
+    eplb_config = getattr(parallel, "eplb_config", None)
+    num_redundant_experts = (
+        0 if eplb_config is None else eplb_config.num_redundant_experts
+    )
+    if num_redundant_experts != 0 and not parallel.enable_eplb:
+        # Redundant experts are extra physical slots. Only the EPLB placement
+        # maps a route onto them, so without the loop they would be loaded,
+        # never selected, and silently waste per-rank memory.
+        raise RuntimeError(
+            "AFD redundant experts require --enable-eplb: num_redundant_experts "
+            "adds physical slots that only the FFN-owned EPLB placement can "
+            "route to",
+        )
     if parallel.enable_eplb:
         validate_afd_eplb_topology(vllm_config, afd_config)
     if (

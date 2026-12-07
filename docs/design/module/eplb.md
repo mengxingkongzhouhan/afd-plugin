@@ -103,6 +103,13 @@ parameter-free Attention container:
 - FFN `tensor_parallel_size=1`: the move transfers whole expert rows, and a
   TP-sharded expert would move a partial tensor.
 
+Redundancy is EPLB-only. `num_redundant_experts` without `--enable-eplb` is
+rejected by the NPU validator and again by `build_expert`: the extra physical
+slots carry no route unless the FFN-owned placement puts one there, so the
+deployment would load memory it can never use. The rule holds for either gate
+placement; gate-on-FFN is where redundancy became admissible, not where it
+became independent of EPLB.
+
 The FFN role expresses its expert ranks as data parallelism, so a 2F deployment
 runs `--data-parallel-size 2 --tensor-parallel-size 1 --enable-expert-parallel`
 and `expert_parallel_size` is the FFN world. That single group is what a

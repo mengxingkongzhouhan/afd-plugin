@@ -278,11 +278,13 @@ def test_factory_rejects_attention_local_expert_features(
 ):
     """EPLB, redundant experts and routed-expert capture need local experts.
 
-    Why: the Attention runner owns no experts to balance, replicate or
-    capture; vLLM would otherwise wire these features to a runner that never
-    routes.
+    Why: with the gate on Attention the runner owns no experts to balance,
+    replicate or capture; vLLM would otherwise wire these features to a runner
+    that never routes. The gate-on-FFN variants are admitted instead: EPLB runs
+    there, and redundant experts without it are rejected separately by
+    ``test_factory_rejects_redundant_experts_without_eplb``.
     """
-    config = attention_moe_vllm_config()
+    config = attention_moe_vllm_config(compute_gate_on_attention=True)
     *parents, field = setting.split(".")
     target = config
     for parent in parents:
@@ -290,6 +292,23 @@ def test_factory_rejects_attention_local_expert_features(
     setattr(target, field, value)
 
     with pytest.raises(RuntimeError, match=message):
+        _build_runner(monkeypatch, config, gate=_gate())
+
+    assert config.compilation_config.static_forward_context == {}
+
+
+def test_factory_rejects_redundant_experts_without_eplb(monkeypatch):
+    """Redundant slots are only reachable through the EPLB placement.
+
+    Why: without ``--enable-eplb`` nothing maps a route onto the extra physical
+    experts, so the deployment would load them and never use them. The gate
+    placement must not matter here: gate-on-FFN is exactly where redundant
+    experts became admissible, and it must stay tied to EPLB.
+    """
+    config = attention_moe_vllm_config(compute_gate_on_attention=False)
+    config.parallel_config.eplb_config.num_redundant_experts = 1
+
+    with pytest.raises(RuntimeError, match="only under EPLB"):
         _build_runner(monkeypatch, config)
 
     assert config.compilation_config.static_forward_context == {}
