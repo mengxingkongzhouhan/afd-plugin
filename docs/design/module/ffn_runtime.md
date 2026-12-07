@@ -147,7 +147,9 @@ and CAM runtime composition live under `ffn_faas/platforms/npu/`.
   upgrades must preserve its documented receiver and factory contracts.
 - Platform settings enforce static CAM placement and reject EPLB, elastic EP
   and redundant experts. Retaining native expert state does not enable these
-  algorithms.
+  algorithms. This applies to the standalone service only: the in-process FFN
+  worker of the synchronous CAMP2P deployment runs the native EPLB loop when the
+  gate is on FFN ([EPLB](eplb.md)).
 
 `FFNBackend` is a runtime lifecycle interface. Its `execute_step()` delegates
 communication, computation and Graph execution to the Async CAM
