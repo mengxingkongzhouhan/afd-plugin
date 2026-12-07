@@ -112,10 +112,24 @@ the same layer and ubatch every step (`CAMRoutedModel` asserts
 parallelism on the FFN role therefore does not create independent MoE replicas
 that could drift apart.
 
-The flag is shared: both roles parse the same `afd` config, so
-`--enable-eplb` must be passed to both. The Attention container allocates no
-expert state, declares `supports_eplb` for that reason, and is never asked to
-move anything.
+`--enable-eplb` goes to the **FFN role only**. It is a global
+`ParallelConfig` field, and the Attention runner inherits vLLM-Ascend's MRV2
+lifecycle, which registers a model's MoE layers after loading; AFD's Attention
+MoE is a parameter-free transfer shell, so that registration has no expert
+views to collect. The Attention container therefore stays out of EPLB mode,
+declares `supports_eplb` for the case where the flag is shared anyway, and is
+never asked to move anything.
+
+A minimal FFN-side launch addition:
+
+```bash
+--enable-eplb \
+--eplb-config '{"num_redundant_experts": 32, "step_interval": 100, "window_size": 50}'
+```
+
+`(n_routed_experts + num_redundant_experts)` must divide by the FFN rank count,
+and `num_redundant_experts` has to be large enough to have anything to balance
+(vLLM's default of `None` only makes the count divisible).
 
 ## Validation
 
