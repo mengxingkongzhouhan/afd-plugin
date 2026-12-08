@@ -114,9 +114,11 @@ def validate_async_cam_attention_graph(vllm_config: VllmConfig) -> None:
     """Validate AFD dependencies for native Async CAM Attention graphs."""
     model = vllm_config.model_config
     parallel = vllm_config.parallel_config
-    # Ascend exposes the MRV2 selection through its VllmConfig platform patch.
+    # Ascend exposes the MRV2 selection through its VllmConfig platform patch on
+    # 7dcdb690. vLLM-Ascend 50d1866ba dropped the field because MRV2 is then the
+    # only runner, so an absent field means "enabled".
     if (
-        not vllm_config.use_v2_model_runner
+        not getattr(vllm_config, "use_v2_model_runner", True)
         or model.hf_text_config.model_type != "deepseek_v4"
     ):
         raise RuntimeError("Async CAM Attention graph requires MRV2 DeepSeek-V4")
@@ -220,8 +222,9 @@ def validate_npu_model_runner_v2_config(
 ) -> None:
     """Validate the supported Ascend NPU ModelRunnerV2 deployment."""
 
-    # Check the MRV2 selection supplied by the Ascend platform patch.
-    if not vllm_config.use_v2_model_runner:
+    # Check the MRV2 selection supplied by the Ascend platform patch. The field
+    # is absent on vLLM-Ascend 50d1866ba, where MRV2 is the only runner.
+    if not getattr(vllm_config, "use_v2_model_runner", True):
         raise RuntimeError("AFD NPU requires ModelRunnerV2")
     afd_config = parse_afd_config(vllm_config, expected_role=expected_role)
     if device_type != "npu":
@@ -241,12 +244,25 @@ def validate_npu_model_runner_v2_config(
     parallel = vllm_config.parallel_config
     validate_no_pp_or_cp(vllm_config)
     validate_afd_world_size(vllm_config, afd_config)
-    if (
-        not parallel.enable_expert_parallel
-        or parallel.enable_elastic_ep
-        or parallel.enable_eplb
-    ):
+    if not parallel.enable_expert_parallel or parallel.enable_elastic_ep:
         raise RuntimeError("AFD ModelRunnerV2 requires static expert parallelism")
+    # ``eplb_config`` ships with ``enable_eplb``; a minimal config object that
+    # lacks the field cannot have asked for redundancy either.
+    eplb_config = getattr(parallel, "eplb_config", None)
+    num_redundant_experts = (
+        0 if eplb_config is None else eplb_config.num_redundant_experts
+    )
+    if num_redundant_experts != 0 and not parallel.enable_eplb:
+        # Redundant experts are extra physical slots. Only the EPLB placement
+        # maps a route onto them, so without the loop they would be loaded,
+        # never selected, and silently waste per-rank memory.
+        raise RuntimeError(
+            "AFD redundant experts require --enable-eplb: num_redundant_experts "
+            "adds physical slots that only the FFN-owned EPLB placement can "
+            "route to",
+        )
+    if parallel.enable_eplb:
+        validate_afd_eplb_topology(vllm_config, afd_config)
     if (
         afd_config.connector == AFD_ASYNC_CONNECTOR
         and afd_config.is_attention_server
@@ -314,6 +330,45 @@ def validate_npu_model_runner_v2_config(
 
     if not has_afd_model_registration(vllm_config.model_config):
         raise RuntimeError("AFD ModelRunnerV2 requires a registered AFD model")
+
+
+def validate_afd_eplb_topology(vllm_config: VllmConfig, afd_config: AFDConfig) -> None:
+    """Admit EPLB only where the FFN role owns routing and every expert weight.
+
+    A rebalance moves expert rows between the physical slots of the FFN
+    expert-parallel group. That is a single-process concern only when the FFN
+    role computes the gate: with the gate on Attention the ids are decided
+    before dispatch, so a placement change could never reach them.
+    """
+    parallel = vllm_config.parallel_config
+    hf_config = vllm_config.model_config.hf_config
+    if afd_config.connector != CAMP2P_CONNECTOR:
+        raise RuntimeError(
+            "AFD EPLB requires the synchronous CAMP2P connector, where the FFN "
+            f"role owns the gate and the routed experts; got {afd_config.connector}",
+        )
+    if afd_config.compute_gate_on_attention:
+        raise RuntimeError(
+            "AFD EPLB requires compute_gate_on_attention=false: the FFN role "
+            "must own the gate, the routing and the expert weights",
+        )
+    num_logical = getattr(hf_config, "n_routed_experts", None)
+    if num_logical is None:
+        raise RuntimeError("AFD EPLB requires a model config with n_routed_experts")
+    num_physical = int(num_logical) + parallel.eplb_config.num_redundant_experts
+    if num_physical % afd_config.num_ffn_ranks:
+        raise RuntimeError(
+            "AFD EPLB requires (n_routed_experts + num_redundant_experts) to "
+            f"divide by num_ffn_ranks: {num_physical} % {afd_config.num_ffn_ranks}",
+        )
+    if afd_config.is_ffn_server and parallel.tensor_parallel_size != 1:
+        # The FFN role expresses its expert ranks as data parallelism, so with
+        # TP=1 the expert-parallel group spans the whole FFN world and the move
+        # transfers a complete expert row between them. A TP-sharded expert
+        # would move a partial tensor.
+        raise RuntimeError("AFD EPLB requires FFN tensor_parallel_size=1")
+    if parallel.use_sequence_parallel_moe:
+        raise RuntimeError("AFD EPLB does not support sequence-parallel MoE")
 
 
 def normalize_qualname(value: str) -> str:

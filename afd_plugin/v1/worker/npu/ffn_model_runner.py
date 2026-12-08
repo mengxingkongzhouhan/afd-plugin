@@ -27,6 +27,7 @@ from afd_plugin.connectors import (
     AFDForwardContextMetadata,
     AFDTransferContext,
 )
+from afd_plugin.eplb.ffn import FFNEplbRuntime
 from afd_plugin.v1.worker.attention_metadata import (
     _resolve_world_ranks,
 )
@@ -80,6 +81,13 @@ class AFDNPUFFNModelRunner:
             current_platform.get_global_graph_pool() if self.use_aclgraph else None
         )
         self.prof = create_afd_npu_profiler("ffn")
+        # EPLB lives on this role because the FFN owns the gate, the expert
+        # weights and the expert-parallel group. None keeps every hook inert.
+        self.eplb: FFNEplbRuntime | None = (
+            FFNEplbRuntime(vllm_config, device)
+            if vllm_config.parallel_config.enable_eplb
+            else None
+        )
         self._is_shutdown = False
 
     @staticmethod
@@ -113,12 +121,20 @@ class AFDNPUFFNModelRunner:
             decode_query_len,
         )
         set_mc2_mask(self.vllm_config, self.device)
+        # The native state reserves the load window, the physical/logical maps
+        # and the transfer buffer before the loader materializes any weight.
+        if self.eplb is not None:
+            self.eplb.prepare_load()
         loader = get_model_loader(self.vllm_config.load_config)
         with DeviceMemoryProfiler() as profiler:
             self.model = loader.load_model(
                 vllm_config=self.vllm_config, model_config=self.model_config
             )
         self.model_memory_usage = profiler.consumed_memory
+        # Registration runs after quantization finalized the weights, because
+        # that is when the per-expert views the transfer moves exist.
+        if self.eplb is not None:
+            self.eplb.register(self.model)
 
     def get_model(self) -> torch.nn.Module:
         if self.model is None:
@@ -162,11 +178,17 @@ class AFDNPUFFNModelRunner:
                 is_graph_capturing,
                 is_warmup,
             )
+            # The capture pass runs the real routing, so it records load like a
+            # serving step: publish the token count first, then discard the
+            # recorded load with a dummy step. The captured graph keeps the
+            # recording ops and reads the live scalar on every replay.
+            self._eplb_begin(dp_metadata_list)
             self.capture_model(
                 dp_metadata_list=dp_metadata_list,
                 is_warmup=is_warmup,
                 is_attn_graph_capturing=is_graph_capturing,
             )
+            self._eplb_finish(is_dummy=True)
             return None
         self.execute_model(
             dp_metadata_list=dp_metadata_list,
@@ -207,7 +229,12 @@ class AFDNPUFFNModelRunner:
                 graph_key,
                 len(acl_graphs),
             )
+            # The captured router records load into a device tensor and reads
+            # the placement from device tables, so the step hook runs around the
+            # replay rather than inside it.
+            self._eplb_begin(dp_metadata_list)
             graph_info["graph"].replay()
+            self._eplb_finish()
             return None
         if run_mode in (AFDGraphRunMode.WARMUP, AFDGraphRunMode.CAPTURE):
             return self.execute_ffn_step(
@@ -216,11 +243,47 @@ class AFDNPUFFNModelRunner:
                 is_warmup=is_warmup,
             )
 
+        self._eplb_begin(dp_metadata_list)
         self._ffn_forward(
             dp_metadata_list=dp_metadata_list,
             is_profile=is_profile,
         )
+        self._eplb_finish(is_profile=is_profile)
         return None
+
+    def _eplb_begin(
+        self,
+        dp_metadata_list: dict[int, DPMetadata | AFDDPMetadata],
+    ) -> None:
+        if self.eplb is None:
+            return
+        self.eplb.begin_forward(self._eplb_num_tokens(dp_metadata_list))
+
+    def _eplb_num_tokens(
+        self,
+        dp_metadata_list: dict[int, DPMetadata | AFDDPMetadata],
+    ) -> int:
+        """Return the real token rows this rank computes in one engine step."""
+        total = 0
+        for stage_idx in sorted(int(stage) for stage in dp_metadata_list):
+            counts = _ffn_token_counts_across_ranks(
+                self.connector,
+                dp_metadata_list,
+                stage_idx,
+                fallback=self.max_num_tokens,
+            )
+            total += _ffn_token_count_for_rank(self.connector, counts)
+        return max(total, 1)
+
+    def _eplb_finish(
+        self,
+        *,
+        is_dummy: bool = False,
+        is_profile: bool = False,
+    ) -> None:
+        if self.eplb is None:
+            return
+        self.eplb.finish_forward(is_dummy=is_dummy, is_profile=is_profile)
 
     def _make_graph_key(
         self,

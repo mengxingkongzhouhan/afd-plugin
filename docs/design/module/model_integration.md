@@ -248,7 +248,11 @@ whenever vLLM microbatches: Attention runs the gate, top-k selection, and
 shared experts as native, and its routed experts send the routes, with the TP
 padding rows unrouted. FFN runs only the routed
 experts, and combine returns each token's weighted top-k sum, which the runner
-scales as native. CUDA Attention-side remote experts currently reject EPLB. On Ascend,
+scales as native. CUDA Attention-side remote experts currently reject EPLB, and
+so does every configuration whose gate runs on Attention. With the gate on the
+Ascend FFN role the FFN owns routing, the expert weights and the rebalance loop,
+so dynamic EPLB runs there without the Attention role taking part
+([EPLB](eplb.md)). On Ascend,
 DeepSeek V2/V2-Lite passes the decoder's 2D activation directly to the
 CAMP2P MoE runner. FFN runs the complete native MoE. Dense layers use
 `RemoteFFNProxy`. Ascend's remote experts keep the weightless AFD quantization

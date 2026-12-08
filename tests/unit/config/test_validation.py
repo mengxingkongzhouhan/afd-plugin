@@ -830,14 +830,109 @@ _NPU_GRAPH = {
         ),
         pytest.param(
             {**_NPU_ASYNC, "par.enable_eplb": True},
-            _err("static expert"),
+            _err("requires the synchronous CAMP2P connector"),
             id="reject-async-cam-eplb",
+        ),
+        pytest.param(
+            {**_NPU_SYNC, "par.eplb_config.num_redundant_experts": 2},
+            _err("redundant experts require --enable-eplb"),
+            id="reject-redundant-without-eplb",
+        ),
+        pytest.param(
+            {**_NPU_ASYNC, "par.eplb_config.num_redundant_experts": 2},
+            _err("redundant experts require --enable-eplb"),
+            id="reject-redundant-without-eplb-async-cam",
         ),
     ],
 )
 def test_npu_v2_validator_outcome(mrv2_config, overrides, error):
     config, call = _validator_call(overrides)
     config.model_config.hf_text_config = config.model_config.hf_config
+    with _expect(error):
+        validate_npu_model_runner_v2_config(
+            config,
+            expected_role=call["expected_role"],
+            device_type=call["device_type"] or "npu",
+        )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error"),
+    [
+        pytest.param({**_NPU_SYNC, "par.enable_eplb": True}, None, id="accept-eplb"),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "afd.compute_gate_on_attention": True,
+                "par.enable_eplb": True,
+            },
+            _err("compute_gate_on_attention=false"),
+            id="reject-eplb-gate-on-attention",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "afd.role": "ffn",
+                "expected_role": "ffn",
+                "afd.num_ffn_ranks": 2,
+                "par.tensor_parallel_size": 2,
+                "par.enable_eplb": True,
+            },
+            _err("tensor_parallel_size=1"),
+            id="reject-eplb-ffn-tp",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "afd.role": "ffn",
+                "expected_role": "ffn",
+                # The FFN role expresses its expert ranks as data parallelism:
+                # 2F means dp=2, tp=1 and one expert-parallel group of two.
+                "afd.num_ffn_ranks": 2,
+                "par.data_parallel_size": 2,
+                "par.enable_eplb": True,
+            },
+            None,
+            id="accept-eplb-2f",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "afd.role": "ffn",
+                "expected_role": "ffn",
+                "afd.num_ffn_ranks": 3,
+                "par.tensor_parallel_size": 3,
+                "par.enable_eplb": True,
+            },
+            _err("divide by num_ffn_ranks"),
+            id="reject-eplb-indivisible-physical-experts",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "par.enable_eplb": True,
+                "par.use_sequence_parallel_moe": True,
+            },
+            _err("sequence-parallel MoE"),
+            id="reject-eplb-sp-moe",
+        ),
+        pytest.param(
+            {
+                **_NPU_SYNC,
+                "par.enable_eplb": True,
+                "par.eplb_config.num_redundant_experts": 2,
+            },
+            None,
+            id="accept-eplb-redundant",
+        ),
+    ],
+)
+def test_npu_v2_eplb_admission(mrv2_config, overrides, error):
+    config, call = _validator_call(overrides)
+    config.model_config.hf_text_config = config.model_config.hf_config
+    # The shared MRV2 fixture predates routed experts; EPLB admission needs the
+    # model's logical expert count.
+    config.model_config.hf_config.n_routed_experts = 4
     with _expect(error):
         validate_npu_model_runner_v2_config(
             config,
